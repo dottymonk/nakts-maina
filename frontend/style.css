@@ -1,0 +1,740 @@
+/* =========================================================
+   NAKTS MAIŅA — nakts maiņas izmeklētāja arhīvs
+   60% tumšās virsmas · 30% arhīva papīrs · 10% akcenti
+   Kustība: tikai transform/opacity, ≤ 200ms
+   ========================================================= */
+
+:root {
+  /* Krāsu tokeni */
+  --night: #171B1E;        /* galvenais fons */
+  --slate: #292D2F;        /* paneļi / navigācija */
+  --paper: #F1E7D2;        /* primārās kartītes */
+  --paper-aged: #DDD0B5;   /* sekundārie bloki */
+  --ink: #292721;          /* teksts uz papīra */
+  --stamp: #A83B35;        /* akcenti, kļūdas, BLĒŅAS */
+  --green: #53705D;        /* pareizi, PATIESĪBA / PĀRBAUDĪTS */
+  --rule: #C9BFA9;         /* līnijas */
+
+  /* Atvasinātie */
+  --on-dark: #E9E3D6;
+  --on-dark-muted: #B4AEA2;
+  --ink-muted: #5A5448;
+  --slate-line: #3B4042;
+  --focus: #F2C14E;
+
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --font-sans: "IBM Plex Sans", system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+
+  --radius: 4px;
+  --shadow-card: 0 1px 0 rgba(0, 0, 0, .25), 0 2px 4px rgba(0, 0, 0, .28);
+  --dur: 180ms;
+  --ease: cubic-bezier(.2, .7, .3, 1);
+  --line: 32px; /* piezīmju bloka rindstarpa = līnijas solis */
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--night);
+  color: var(--on-dark);
+  font: 400 1rem/1.55 var(--font-sans);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+h1, h2, h3, p { margin: 0; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+img, svg { display: block; }
+[hidden] { display: none !important; }
+
+a { color: inherit; }
+
+/* ---------- Fokuss un pieejamība ---------- */
+:focus { outline: none; }
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.view__title:focus, .dossier__title:focus { outline: none; }
+.dossier :focus-visible,
+.paper :focus-visible { outline-color: var(--ink); }
+
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: 8px;
+  z-index: 20;
+  padding: 8px 14px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  text-decoration: none;
+  transform: translateY(-150%);
+  transition: transform var(--dur) var(--ease);
+}
+.skip-link:focus { transform: translateY(0); }
+
+.sr-only {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; border: 0;
+}
+
+/* ---------- Galvene ---------- */
+.site-header {
+  background: var(--slate);
+  border-bottom: 1px solid var(--slate-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 32px;
+  flex-wrap: wrap;
+  padding: 12px clamp(16px, 4vw, 40px);
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand__mark {
+  display: grid;
+  place-items: center;
+  width: 40px; height: 40px;
+  border: 2px solid var(--stamp);
+  color: var(--stamp);
+  font: 600 .9rem/1 var(--font-mono);
+  letter-spacing: .04em;
+  transform: rotate(-4deg);
+}
+.brand__title { font: 600 1.05rem/1.2 var(--font-mono); letter-spacing: .16em; }
+.brand__sub { font-size: .8rem; color: var(--on-dark-muted); }
+
+.site-nav ul { display: flex; flex-wrap: wrap; gap: 4px; }
+.site-nav a {
+  display: block;
+  padding: 8px 12px;
+  font: 600 .78rem/1.2 var(--font-mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--on-dark-muted);
+  border-bottom: 2px solid transparent;
+}
+.site-nav a:hover { color: var(--on-dark); }
+.site-nav a[aria-current="page"] {
+  color: var(--on-dark);
+  border-bottom-color: var(--stamp);
+}
+
+/* ---------- Galvenais ---------- */
+main {
+  flex: 1;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: clamp(20px, 4vw, 40px) clamp(16px, 4vw, 40px) 48px;
+}
+
+.view__head { margin-bottom: 20px; }
+.eyebrow {
+  font: 400 .75rem/1.4 var(--font-mono);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--on-dark-muted);
+}
+.view__title {
+  font: 600 clamp(1.5rem, 3.4vw, 2.2rem)/1.15 var(--font-mono);
+  letter-spacing: .08em;
+  margin-top: 4px;
+}
+
+.status { font-family: var(--font-mono); font-size: .9rem; color: var(--ink-muted); padding: 16px 0; }
+.status--dark { color: var(--on-dark-muted); }
+.status--error { color: var(--stamp); }
+.status--dark.status--error { color: #E39A94; }
+
+.site-footer {
+  background: var(--slate);
+  color: var(--on-dark-muted);
+  font-size: .8rem;
+  padding: 16px clamp(16px, 4vw, 40px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+}
+.api-status { font-family: var(--font-mono); }
+
+/* ---------- Pogas un ievades ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font: 600 .85rem/1.2 var(--font-mono);
+  letter-spacing: .06em;
+  cursor: pointer;
+  transition: transform 120ms var(--ease), opacity 120ms var(--ease);
+}
+.btn:active { transform: translateY(1px); }
+.btn[disabled] { opacity: .55; cursor: not-allowed; }
+.btn--sm { min-height: 36px; padding: 6px 12px; font-size: .75rem; }
+.btn--ink { background: var(--ink); color: var(--paper); }
+.btn--ink:hover { background: #3A372F; }
+.btn--stamp { background: var(--stamp); color: #FFF8EE; }
+.btn--stamp:hover { background: #93322D; }
+.btn--ghost { background: transparent; color: var(--on-dark); border-color: var(--slate-line); }
+.btn--ghost:hover { border-color: var(--on-dark-muted); }
+.btn--ghost-ink { background: transparent; color: var(--ink); border-color: var(--ink-muted); }
+.btn--ghost-ink:hover { background: rgba(41, 39, 33, .06); }
+
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #A89E87;
+  border-radius: 3px;
+  background: #FBF6EA;
+  color: var(--ink);
+  font: 400 1rem/1.4 var(--font-sans);
+}
+.input:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
+.input[aria-invalid="true"] { border-color: var(--stamp); box-shadow: inset 3px 0 0 var(--stamp); }
+.input--dark { background: var(--slate); color: var(--on-dark); border-color: var(--slate-line); }
+.input--dark:focus-visible { outline-color: var(--focus); }
+
+.field { display: grid; gap: 6px; }
+.field--dark { margin-top: 16px; color: var(--on-dark-muted); }
+.field--inline { grid-template-columns: auto 1fr; align-items: center; gap: 12px; margin: 12px 0 4px; }
+.field__label { font: 600 .72rem/1.2 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; }
+
+/* Filtru pogas (pills) */
+.pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.pills--center { justify-content: center; }
+.pill {
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--slate-line);
+  background: var(--slate);
+  color: var(--on-dark-muted);
+  font: 600 .75rem/1.2 var(--font-mono);
+  letter-spacing: .05em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pill:hover { color: var(--on-dark); border-color: var(--on-dark-muted); }
+.pill[aria-checked="true"] { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+
+/* =========================================================
+   ARHĪVA KOMPONENTES
+   ========================================================= */
+
+/* Lietas kartīte (dossier) */
+.dossier {
+  position: relative;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid #CFC2A4;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  padding: 22px;
+}
+.dossier__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  font: 600 .72rem/1.3 var(--font-mono);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  padding-right: 28px; /* vieta stiprinājumam */
+}
+.dossier__title {
+  font: 600 1.35rem/1.25 var(--font-mono);
+  letter-spacing: .04em;
+  margin: 10px 0 4px;
+}
+.dossier__divider { border: 0; border-top: 1px solid var(--rule); margin: 16px 0 12px; }
+.case-no { color: var(--ink); }
+.card-kicker { font: 600 .78rem/1.3 var(--font-mono); letter-spacing: .12em; }
+
+.tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  font: 600 .68rem/1.4 var(--font-mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+/* Sarkanā spraudīte (CSS) */
+.pin {
+  position: absolute;
+  top: -9px;
+  right: 18px;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, #F1D7D2 0 2px, var(--stamp) 3px);
+  box-shadow: 0 2px 2px rgba(0, 0, 0, .35);
+}
+
+/* Melnā saspraude (inline SVG) */
+.clip {
+  position: absolute;
+  top: -12px;
+  right: 22px;
+  width: 14px;
+  height: 36px;
+  color: #1C1C1C;
+}
+
+/* Arhīva zīmogs */
+.stamp {
+  display: inline-block;
+  padding: 6px 14px;
+  border: 3px solid currentColor;
+  border-radius: 3px;
+  font: 600 1.25rem/1.1 var(--font-mono);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  transform: rotate(-7deg);
+  mix-blend-mode: multiply;
+}
+.stamp--true { color: var(--green); }
+.stamp--false { color: var(--stamp); }
+.stamp--small { font-size: .72rem; padding: 2px 8px; border-width: 2px; letter-spacing: .1em; }
+
+/* Zīmoga atklāšana: 180ms, tikai transform + opacity */
+.stamp-reveal {
+  opacity: 0;
+  transform: rotate(-7deg) scale(1.35);
+  transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.stamp-reveal.is-in { opacity: 1; transform: rotate(-7deg) scale(1); }
+
+/* Piezīmju līnijas */
+.case-row { padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.case-row:last-child { border-bottom: none; }
+
+.detective-note {
+  background-color: var(--paper);
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 31px, var(--rule) 32px);
+  background-attachment: local;
+  line-height: var(--line);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+textarea.detective-note { resize: vertical; min-height: calc(var(--line) * 5); }
+
+/* IZMEKLĒTĀJA PIEZĪME */
+.inspector-note {
+  margin-top: 16px;
+  background: var(--paper-aged);
+  border-left: 3px solid var(--stamp);
+  border-radius: 0 3px 3px 0;
+  padding: 12px 14px 10px;
+}
+.inspector-note__head { font: 600 .7rem/1.3 var(--font-mono); letter-spacing: .14em; color: var(--stamp); }
+.inspector-note__body { margin: 6px 0 8px; font-size: .95rem; }
+.inspector-note__foot {
+  font: 400 .66rem/1.3 var(--font-mono);
+  letter-spacing: .12em;
+  color: var(--ink-muted);
+  border-top: 1px solid var(--rule);
+  padding-top: 6px;
+}
+
+/* =========================================================
+   1. NOZIEGUMU KARTE
+   ========================================================= */
+.map-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 65fr) minmax(0, 35fr);
+  gap: 24px;
+  align-items: start;
+}
+.map-panel {
+  background: var(--slate);
+  border: 1px solid var(--slate-line);
+  border-radius: var(--radius);
+  padding: 18px;
+}
+.map-figure { margin: 0; }
+.map { min-height: 260px; position: relative; }
+.map svg { width: 100%; height: auto; overflow: visible; }
+
+/* Teritoriju poligoni (SVG koordinātas: 1 vienība = 100 m) */
+.tile {
+  cursor: pointer;
+  stroke: var(--night);
+  stroke-width: .9;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.tile--city { stroke: var(--on-dark); stroke-width: 1.2; stroke-dasharray: 3 2; }
+.tile:focus { outline: none; }
+
+/* Izcēlumi — atsevišķs slānis virs visiem poligoniem */
+.map-hl {
+  fill: none;
+  pointer-events: none;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.map-hl--hover { stroke: var(--on-dark); stroke-width: 1.6; }
+.map-hl--hover.is-focus { stroke: var(--focus); stroke-width: 3; }
+.map-hl--sel { stroke: var(--paper); stroke-width: 3; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .7)); }
+
+.map-labels text {
+  font: 600 88px var(--font-mono); /* SVG vienībās ≈ 12–13 px pilnā platumā */
+  letter-spacing: .04em;
+  fill: var(--paper);
+  stroke: var(--night);
+  stroke-width: 22px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  pointer-events: none;
+}
+
+/* Paskaidre */
+.map-tip {
+  position: absolute;
+  top: 0; left: 0;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  max-width: 240px;
+  padding: 8px 10px;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 2px;
+  box-shadow: var(--shadow-card);
+  pointer-events: none;
+  font-size: .8rem;
+  line-height: 1.3;
+}
+.map-tip__name { font: 600 .72rem/1.2 var(--font-mono); letter-spacing: .06em; color: var(--ink-muted); }
+.map-tip__val { font: 600 1.05rem/1.2 var(--font-mono); }
+.map-tip__val small { font-size: .7rem; font-weight: 400; color: var(--ink-muted); }
+.map-tip__sub { font-size: .72rem; color: var(--ink-muted); }
+
+.legend__swatch.legend__swatch--city { background: transparent; border: 1px dashed var(--on-dark); }
+
+.map-caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-top: 10px;
+  font-size: .78rem;
+  color: var(--on-dark-muted);
+}
+.offmap-btn {
+  background: none; border: 0; padding: 0;
+  color: var(--on-dark);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 12px;
+  font: 400 .75rem/1.2 var(--font-mono);
+  color: var(--on-dark-muted);
+}
+.legend__title { color: var(--on-dark); font-weight: 600; letter-spacing: .06em; }
+.legend__item { display: inline-flex; align-items: center; gap: 6px; }
+.legend__swatch { width: 14px; height: 14px; border-radius: 2px; border: 1px solid rgba(0,0,0,.4); }
+
+.dossier-panel { position: sticky; top: 16px; }
+
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.stat { padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.stat:nth-last-child(-n+2) { border-bottom: none; }
+.stat__label { font-size: .78rem; color: var(--ink-muted); }
+.stat__value { font: 600 1.45rem/1.2 var(--font-mono); letter-spacing: .02em; }
+.stat__value--accent { color: var(--stamp); }
+.stat__sub { font: 400 .72rem/1.3 var(--font-mono); color: var(--ink-muted); }
+
+.severity-bar {
+  display: flex;
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--paper-aged);
+}
+.severity-bar span { display: block; height: 100%; }
+.severity-bar__vs { background: var(--stamp); }
+.severity-bar__s { background: #C98B6F; }
+.sw-vs { color: var(--stamp); }
+.sw-s { color: #C98B6F; }
+.severity-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font: 400 .7rem/1.3 var(--font-mono); color: var(--ink-muted); }
+
+/* =========================================================
+   2. PATIESĪBA VAI BLĒŅAS?
+   ========================================================= */
+.quiz-wrap { max-width: 720px; margin: 0 auto; }
+.quiz-card { padding: 28px; }
+.quiz-card__statement {
+  font: 600 clamp(1.1rem, 2.4vw, 1.4rem)/1.45 var(--font-sans);
+  margin: 18px 0 6px;
+}
+.quiz-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 22px; }
+.quiz-btn {
+  min-height: 64px;
+  font-size: 1.05rem;
+  letter-spacing: .14em;
+  border-width: 2px;
+  background: transparent;
+}
+.quiz-btn--true { color: var(--green); border-color: var(--green); }
+.quiz-btn--true:hover:not([disabled]) { background: var(--green); color: var(--paper); }
+.quiz-btn--false { color: var(--stamp); border-color: var(--stamp); }
+.quiz-btn--false:hover:not([disabled]) { background: var(--stamp); color: var(--paper); }
+.quiz-btn.is-chosen { opacity: 1; box-shadow: inset 0 0 0 2px currentColor; }
+.quiz-btn[disabled]:not(.is-chosen) { opacity: .4; }
+
+.quiz-verdict {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-top: 22px;
+}
+.quiz-verdict:empty { display: none; }
+.verdict-text { font: 600 .9rem/1.3 var(--font-mono); letter-spacing: .06em; }
+.verdict-text--ok { color: var(--green); }
+.verdict-text--bad { color: var(--stamp); }
+
+.quiz-explain {
+  margin-top: 14px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.quiz-explain.is-in { opacity: 1; transform: none; }
+.quiz-source { margin-top: 8px; font: 400 .72rem/1.4 var(--font-mono); color: var(--ink-muted); }
+.quiz-next { display: flex; justify-content: flex-end; margin-top: 18px; }
+
+.quiz-progress { font-family: var(--font-mono); font-size: .78rem; color: var(--on-dark-muted); text-align: center; margin-top: 14px; }
+.score { font: 600 2.6rem/1 var(--font-mono); margin: 14px 0 6px; }
+
+/* =========================================================
+   3. KRIMINĀLLIKUMA ARHĪVS
+   ========================================================= */
+.filing-search {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: stretch;
+  max-width: 760px;
+  background: var(--paper);
+  border: 1px solid #CFC2A4;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+.filing-search__tab {
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  background: var(--paper-aged);
+  border-right: 1px dashed #A89E87;
+  color: var(--ink);
+  font: 600 .72rem/1 var(--font-mono);
+  letter-spacing: .14em;
+}
+.filing-search__input {
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  font: 400 1.05rem/1.2 var(--font-mono);
+}
+.filing-search__input::placeholder { color: #857C6A; }
+.filing-search__input:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.filing-search .btn { border-radius: 0; min-height: 52px; }
+
+.results-meta { margin: 12px 0 16px; font: 400 .8rem/1.4 var(--font-mono); color: var(--on-dark-muted); min-height: 1.4em; }
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 22px;
+}
+.article-card { display: flex; flex-direction: column; }
+.article-card__no { font: 600 1.6rem/1.1 var(--font-mono); letter-spacing: .04em; margin-top: 12px; }
+.article-card__title { font: 600 1.02rem/1.35 var(--font-sans); margin: 6px 0 8px; }
+.article-card__text { font-size: .92rem; color: #3D3a32; flex: 1; }
+.article-card__text.is-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.article-card__stats {
+  display: grid;
+  gap: 2px;
+  font: 400 .78rem/1.3 var(--font-mono);
+  color: var(--ink-muted);
+}
+.article-card__stats strong { color: var(--ink); font-weight: 600; }
+.article-card__actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; }
+.link-official { font: 400 .78rem/1.3 var(--font-mono); color: var(--ink); text-underline-offset: 3px; }
+.link-official:hover { color: var(--stamp); }
+.open-case {
+  background: none;
+  border: 0;
+  padding: 8px 0;
+  color: var(--stamp);
+  font: 600 .8rem/1.2 var(--font-mono);
+  letter-spacing: .08em;
+  cursor: pointer;
+}
+.open-case:hover { text-decoration: underline; text-underline-offset: 3px; }
+.article-card__detail { margin-top: 12px; }
+
+.more { display: flex; justify-content: center; margin-top: 24px; }
+
+/* =========================================================
+   4. DETEKTĪVA ARHĪVS
+   ========================================================= */
+.archive-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.index-card__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.case-list { margin-top: 8px; counter-reset: none; }
+.case-row.note-row {
+  display: grid;
+  grid-template-columns: 3.2em minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: baseline;
+}
+.note-row.is-editing { background: rgba(168, 59, 53, .07); box-shadow: -10px 0 0 rgba(168, 59, 53, .07), 10px 0 0 rgba(168, 59, 53, .07); }
+.note-row__no { font: 600 .8rem/1.3 var(--font-mono); color: var(--ink-muted); }
+.note-row__title { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.note-row__meta { grid-column: 2; font: 400 .72rem/1.4 var(--font-mono); color: var(--ink-muted); letter-spacing: .03em; }
+.note-row__body { grid-column: 2 / -1; font-size: .9rem; color: #3D3a32; margin-top: 4px; overflow-wrap: anywhere; }
+.note-row__edit {
+  grid-row: 1;
+  grid-column: 3;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  padding: 4px 8px;
+  color: var(--ink);
+  font: 600 .72rem/1.2 var(--font-mono);
+  letter-spacing: .06em;
+  cursor: pointer;
+}
+.note-row__edit:hover { border-color: var(--ink-muted); }
+.note-row.is-new .note-row__no { color: var(--green); }
+
+.protocol { padding-top: 22px; }
+.protocol__row { padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.protocol__row:last-of-type { border-bottom: none; }
+.protocol__row--split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.protocol__label {
+  display: block;
+  margin-bottom: 6px;
+  font: 600 .72rem/1.3 var(--font-mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.protocol__label span { color: var(--stamp); }
+.hint { font: 400 .72rem/1.4 var(--font-mono); color: var(--ink-muted); margin-top: 4px; }
+.field-error { font-size: .85rem; color: var(--stamp); font-weight: 600; margin-top: 4px; }
+.field-error:empty { display: none; }
+.protocol__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+.protocol__foot {
+  margin-top: 18px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+  font: 400 .66rem/1.3 var(--font-mono);
+  letter-spacing: .12em;
+  color: var(--ink-muted);
+}
+
+.form-alert {
+  margin: 12px 0 4px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--stamp);
+  background: #F6DDD6;
+  color: #6E201C;
+  font-size: .9rem;
+}
+.form-alert--ok { border-left-color: var(--green); background: #DDE7DC; color: #24402E; }
+.form-alert__title { font: 600 .72rem/1.3 var(--font-mono); letter-spacing: .12em; margin-bottom: 4px; }
+.form-alert ul { list-style: disc; padding-left: 18px; }
+.form-alert .btn { margin-top: 8px; }
+
+/* =========================================================
+   Responsīvais izkārtojums
+   ========================================================= */
+@media (max-width: 960px) {
+  .map-sheet, .archive-layout { grid-template-columns: minmax(0, 1fr); }
+  .dossier-panel { position: static; }
+}
+
+@media (max-width: 640px) {
+  .site-header { padding: 10px 14px; }
+  .site-nav { width: 100%; overflow-x: auto; }
+  .site-nav ul { flex-wrap: nowrap; }
+  .site-nav a { white-space: nowrap; padding: 8px 10px; }
+
+  .pills { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+  .pills--center { justify-content: flex-start; }
+  .map-panel { padding: 12px; }
+  .map-labels text { font-size: 140px; stroke-width: 30px; }
+  .dossier { padding: 18px; }
+
+  /* Mazāk dekoru mazos ekrānos */
+  .clip { display: none; }
+  .pin { width: 16px; height: 16px; top: -7px; }
+
+  .quiz-card { padding: 20px; }
+  .quiz-actions { grid-template-columns: 1fr; }
+  .quiz-btn { min-height: 60px; }
+
+  .filing-search { grid-template-columns: 1fr auto; }
+  .filing-search__tab { display: none; }
+  .card-grid { grid-template-columns: 1fr; gap: 14px; }
+  .article-card__text.is-clamped { -webkit-line-clamp: 3; line-clamp: 3; }
+
+  .protocol__row--split { grid-template-columns: 1fr; gap: 0; }
+  .case-row.note-row { grid-template-columns: 2.6em minmax(0, 1fr) auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+}
+
+@media (forced-colors: active) {
+  .pill[aria-checked="true"], .site-nav a[aria-current="page"] { outline: 2px solid CanvasText; }
+  .stamp { border-color: CanvasText; }
+}

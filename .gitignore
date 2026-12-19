@@ -1,0 +1,16 @@
+
+.env
+backend/.env
+.venv/
+venv/
+
+# Cash Python
+__pycache__/
+backend/__pycache__/
+*.py[cod]
+
+# temporary
+*.xlsx
+make_sql.py
+.DS_Store
+Thumbs.db

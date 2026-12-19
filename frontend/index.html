@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="lv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nakts maiņa — kriminālās statistikas arhīvs 2025</title>
+  <meta name="description" content="Nakts maiņa: Latvijas kriminālā statistika 2025, Krimināllikuma arhīvs, viktorīna un izmeklētāja piezīmes.">
+  <!--
+    API bāzes adrese. Atstāj tukšu, lai izmantotu noklusējumu:
+      - localhost / 127.0.0.1 / file://  ->  http://localhost:8000
+      - citur                            ->  tā pati izcelsme (same origin)
+    Produkcijā ieraksti, piem.: content="https://nakts-maina-api.example.lv"
+    TODO (deploy): ja frontend un backend ir dažādos domēnos, ieraksti šeit backend URL
+    (bez "/" beigās) UN pievieno frontend domēnu backend vides mainīgajam ALLOWED_ORIGINS.
+  -->
+  <meta name="api-base" content="">
+  <meta name="theme-color" content="#171B1E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 fill=%27%23171B1E%27/%3E%3Crect x=%275%27 y=%275%27 width=%2722%27 height=%2722%27 fill=%27none%27 stroke=%27%23A83B35%27 stroke-width=%273%27/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Pāriet uz saturu</a>
+
+  <header class="site-header">
+    <div class="brand">
+      <span class="brand__mark" aria-hidden="true">NM</span>
+      <div>
+        <p class="brand__title">NAKTS MAIŅA</p>
+        <p class="brand__sub">Dežūrizmeklētāja arhīvs · 2025</p>
+      </div>
+    </div>
+    <nav class="site-nav" aria-label="Galvenā navigācija">
+      <ul>
+        <li><a href="#/karte" data-route="karte">Noziegumu karte</a></li>
+        <li><a href="#/viktorina" data-route="viktorina">Patiesība vai blēņas?</a></li>
+        <li><a href="#/likums" data-route="likums">Krimināllikuma arhīvs</a></li>
+        <li><a href="#/arhivs" data-route="arhivs">Detektīva arhīvs</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- ============ 1. NOZIEGUMU KARTE ============ -->
+    <section class="view" id="view-karte" data-view="karte" aria-labelledby="h-karte" hidden>
+      <header class="view__head">
+        <p class="eyebrow">Lieta 01 · Reģionālā statistika</p>
+        <h1 id="h-karte" class="view__title">NOZIEGUMU KARTE</h1>
+      </header>
+
+      <div class="map-sheet">
+        <div class="map-panel">
+          <div class="pills" role="radiogroup" aria-label="Kartes rādītājs" id="metric-pills">
+            <button type="button" class="pill" role="radio" aria-checked="true" data-metric="crimes_per_1000">Uz 1000 iedz.</button>
+            <button type="button" class="pill" role="radio" aria-checked="false" data-metric="crimes_total">Kopā</button>
+            <button type="button" class="pill" role="radio" aria-checked="false" data-metric="severe_count">Smagi</button>
+            <button type="button" class="pill" role="radio" aria-checked="false" data-metric="very_severe_count">Sevišķi smagi</button>
+          </div>
+
+          <figure class="map-figure">
+            <div id="map" class="map" aria-busy="true">
+              <p class="status">Ielādē teritorijas…</p>
+            </div>
+            <figcaption class="map-caption">
+              <span>Administratīvās teritorijas (2026). Robežas: VARAM / <a href="https://data.gov.lv/dati/eng/dataset/atr" target="_blank" rel="noopener noreferrer">data.gov.lv<span class="sr-only"> (atveras jaunā cilnē)</span></a>, CC0, vienkāršotas.</span>
+              <span id="map-offmap"></span>
+            </figcaption>
+          </figure>
+
+          <div class="legend" id="map-legend" aria-live="polite"></div>
+
+          <label class="field field--dark">
+            <span class="field__label">Izvēlēties teritoriju</span>
+            <select id="territory-select" class="input input--dark"></select>
+          </label>
+        </div>
+
+        <aside class="dossier-panel" aria-live="polite" aria-labelledby="dossier-title" id="dossier">
+          <p class="status status--dark">Izvēlies teritoriju kartē.</p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ============ 2. PATIESĪBA VAI BLĒŅAS? ============ -->
+    <section class="view" id="view-viktorina" data-view="viktorina" aria-labelledby="h-viktorina" hidden>
+      <header class="view__head">
+        <p class="eyebrow">Lieta 02 · Nopratināšana</p>
+        <h1 id="h-viktorina" class="view__title">PATIESĪBA VAI BLĒŅAS?</h1>
+      </header>
+
+      <div class="pills pills--center" role="radiogroup" aria-label="Jautājumu kategorija" id="quiz-cats">
+        <button type="button" class="pill" role="radio" aria-checked="true" data-cat="">Visas</button>
+        <button type="button" class="pill" role="radio" aria-checked="false" data-cat="Šokējoši fakti">Šokējoši fakti</button>
+        <button type="button" class="pill" role="radio" aria-checked="false" data-cat="Kuriozi un ziņas">Kuriozi un ziņas</button>
+        <button type="button" class="pill" role="radio" aria-checked="false" data-cat="Vēsture">Vēsture</button>
+        <button type="button" class="pill" role="radio" aria-checked="false" data-cat="Likums">Likums</button>
+      </div>
+
+      <div class="quiz-wrap" id="quiz" aria-live="polite">
+        <p class="status status--dark">Gatavo protokolu…</p>
+      </div>
+    </section>
+
+    <!-- ============ 3. KRIMINĀLLIKUMA ARHĪVS ============ -->
+    <section class="view" id="view-likums" data-view="likums" aria-labelledby="h-likums" hidden>
+      <header class="view__head">
+        <p class="eyebrow">Lieta 03 · Krimināllikums</p>
+        <h1 id="h-likums" class="view__title">KRIMINĀLLIKUMA ARHĪVS</h1>
+      </header>
+
+      <form class="filing-search" role="search" id="article-search">
+        <label for="article-q" class="filing-search__tab">MEKLĒT</label>
+        <input id="article-q" name="q" type="search" class="filing-search__input"
+               placeholder="Meklēt pantu vai noziegumu..." autocomplete="off" spellcheck="false" maxlength="80">
+        <button type="submit" class="btn btn--ink">Meklēt</button>
+      </form>
+      <p class="results-meta" id="article-meta" aria-live="polite"></p>
+
+      <div class="card-grid" id="article-list"></div>
+      <div class="more">
+        <button type="button" class="btn btn--ghost" id="article-more" hidden>Ielādēt vairāk lietu</button>
+      </div>
+    </section>
+
+    <!-- ============ 4. DETEKTĪVA ARHĪVS ============ -->
+    <section class="view" id="view-arhivs" data-view="arhivs" aria-labelledby="h-arhivs" hidden>
+      <header class="view__head">
+        <p class="eyebrow">Lieta 04 · Izmeklētāja piezīmes</p>
+        <h1 id="h-arhivs" class="view__title">DETEKTĪVA ARHĪVS</h1>
+      </header>
+
+      <div class="archive-layout">
+        <div class="dossier index-card">
+          <div class="index-card__head">
+            <h2 class="card-kicker">PIEZĪMJU REĢISTRS</h2>
+            <button type="button" class="btn btn--ink btn--sm" id="note-new">+ Jauns protokols</button>
+          </div>
+          <label class="field field--inline">
+            <span class="field__label">Kategorija</span>
+            <select id="note-filter" class="input"></select>
+          </label>
+          <ol class="case-list" id="note-list" aria-live="polite"></ol>
+          <div class="more">
+            <button type="button" class="btn btn--ghost-ink" id="note-more" hidden>Rādīt vairāk</button>
+          </div>
+        </div>
+
+        <form class="dossier protocol" id="note-form" novalidate aria-labelledby="protocol-title">
+          <div class="dossier__meta">
+            <span class="case-no" id="protocol-no">PROTOKOLS NR. —</span>
+            <span class="tag" id="protocol-mode">JAUNS</span>
+          </div>
+          <h2 class="dossier__title" id="protocol-title">Izmeklētāja piezīme</h2>
+
+          <div class="form-alert" id="form-alert" role="alert" hidden></div>
+
+          <div class="protocol__row">
+            <label for="f-title" class="protocol__label">Virsraksts <span aria-hidden="true">*</span></label>
+            <input id="f-title" name="title" class="input" type="text" required minlength="3" maxlength="120"
+                   aria-describedby="f-title-hint f-title-err" autocomplete="off">
+            <p class="hint" id="f-title-hint">3–120 simboli</p>
+            <p class="field-error" id="f-title-err"></p>
+          </div>
+
+          <div class="protocol__row">
+            <label for="f-category" class="protocol__label">Kategorija</label>
+            <select id="f-category" name="category" class="input" aria-describedby="f-category-err"></select>
+            <p class="field-error" id="f-category-err"></p>
+          </div>
+
+          <div class="protocol__row">
+            <label for="f-comment" class="protocol__label">Komentārs <span aria-hidden="true">*</span></label>
+            <textarea id="f-comment" name="comment_text" class="input detective-note" rows="6" required minlength="10" maxlength="1000"
+                      aria-describedby="f-comment-hint f-comment-err"></textarea>
+            <p class="hint" id="f-comment-hint"><span id="f-comment-count">0</span>/1000 · vismaz 10 simboli</p>
+            <p class="field-error" id="f-comment-err"></p>
+          </div>
+
+          <div class="protocol__row protocol__row--split">
+            <div>
+              <label for="f-territory" class="protocol__label">Teritorija</label>
+              <select id="f-territory" name="territory_id" class="input" aria-describedby="f-territory-err">
+                <option value="">— nav piesaistīta —</option>
+              </select>
+              <p class="field-error" id="f-territory-err"></p>
+            </div>
+            <div>
+              <label for="f-article" class="protocol__label">Panta ID</label>
+              <input id="f-article" name="article_id" class="input" type="number" min="1" step="1" inputmode="numeric"
+                     placeholder="nav obligāts" aria-describedby="f-article-err">
+              <p class="field-error" id="f-article-err"></p>
+            </div>
+          </div>
+
+          <div class="protocol__actions">
+            <button type="submit" class="btn btn--stamp" id="f-submit">SAGLABĀT PROTOKOLU</button>
+            <button type="button" class="btn btn--ghost-ink" id="f-cancel">ATCELT</button>
+          </div>
+          <p class="protocol__foot">NAKTS MAIŅA / DEŽŪRIZMEKLĒTĀJS</p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Avoti: Valsts policija, CSP, Krimināllikums (likumi.lv). Dati par 01.01.2025.–31.12.2025.</p>
+    <p id="api-status" class="api-status" aria-live="polite"></p>
+  </footer>
+</body>
+</html>
