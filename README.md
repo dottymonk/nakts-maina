@@ -33,11 +33,3 @@ Interactive website and detective archive based on *Kriminālā statistika 2025*
 3. To stop the app, simply close both console windows.
 
 *(If you are running this from the submission archive, `.env` is already pre-configured with access to the database.)*
-
-## Manual Setup & Run (Windows / macOS / Linux)
-
-1. Make sure `.env` is present in the root folder (otherwise copy `.env.example` to `.env` and fill in your Supabase credentials and `ALLOWED_ORIGINS`).
-2. Create a virtual environment and install dependencies:
-
-```bash
-python -m venv .venv
