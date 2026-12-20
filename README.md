@@ -27,7 +27,7 @@ Interactive website and detective archive based on *Kriminālā statistika 2025*
 
 ## Quick Start (Windows)
 
-1. Simply double-click **`start.bat`**.
+1. Simply double-click **`!startdemo.bat`**.
    - The script automatically creates a `.venv` virtual environment, installs dependencies from `requirements.txt`, starts the backend (`http://localhost:8000`) and frontend (`http://localhost:5500`), and opens the website in your browser.
 2. Keep both console windows open while using the site.
 3. To stop the app, simply close both console windows.
