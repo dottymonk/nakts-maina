@@ -71,6 +71,8 @@
           </figure>
 
           <div class="legend" id="map-legend" aria-live="polite"></div>
+          <!-- Arhīva piezīme, kad izvēlēts rādītājs «Sevišķi smagi» -->
+          <div class="archive-slot archive-slot--map" id="map-metric-note" aria-live="polite"></div>
 
           <label class="field field--dark">
             <span class="field__label">Izvēlēties teritoriju</span>
@@ -82,6 +84,18 @@
           <p class="status status--dark">Izvēlies teritoriju kartē.</p>
         </aside>
       </div>
+
+      <!-- Kopsavilkums un demogrāfija: statisks assets/overview-2025.json (tools/build_overview.py) -->
+      <section class="overview" id="overview" aria-labelledby="h-overview">
+        <header class="overview__head">
+          <p class="eyebrow">Lieta 01-B · Pielikums</p>
+          <h2 id="h-overview" class="overview__title">KOPSAVILKUMS UN DEMOGRĀFIJA (2025)</h2>
+        </header>
+        <div class="overview__grid" id="overview-body" aria-busy="true">
+          <p class="status status--dark">Ielādē kopsavilkumu…</p>
+        </div>
+        <p class="overview__source" id="overview-source"></p>
+      </section>
     </section>
 
     <!-- ============ 2. PATIESĪBA VAI BLĒŅAS? ============ -->

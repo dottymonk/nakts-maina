@@ -194,6 +194,55 @@
     return territoriesPromise;
   }
 
+  /* ---------- Izmeklētāja piezīmes kā konteksts (karte, viktorīna) ----------
+     Viena ielādes vieta: GET /notes?category=… caur api(), tātad tīkla kļūmes gadījumā
+     tiek parādīta tā pati API statusa josla. Rezultāts tiek kešots pa kategorijām;
+     pēc piezīmes saglabāšanas arhīvā kešs tiek iztukšots. Neveiksmīgs pieprasījums netiek kešots. */
+  var notesCache = {};
+  function getNotes(category) {
+    var key = category || "*";
+    if (!notesCache[key]) {
+      notesCache[key] = api("/notes" + qs({ category: category, limit: category ? 50 : 200 }))
+        .then(function (rows) { return Array.isArray(rows) ? rows : []; })
+        .catch(function (e) { delete notesCache[key]; throw e; });
+    }
+    return notesCache[key];
+  }
+  function clearNotesCache() { notesCache = {}; }
+
+  // Stabila izvēle: viena un tā pati teritorija / jautājums saņem to pašu piezīmi.
+  function pickNote(list, seed) {
+    return list && list.length ? list[Math.abs(Math.floor(Number(seed) || 0)) % list.length] : null;
+  }
+
+  function archiveNoteHtml(n, context) {
+    return '<aside class="archive-note" aria-label="Piezīme no izmeklētāja arhīva">' +
+      '<p class="archive-note__head"><span>NO ARHĪVA · PROTOKOLS #' + esc(pad3(n.id)) + '</span><span class="archive-note__cat">' + esc(n.category || "") + "</span></p>" +
+      '<p class="archive-note__title">' + esc(n.title) + "</p>" +
+      '<p class="archive-note__body">' + esc(n.comment_text) + "</p>" +
+      (context ? '<p class="archive-note__foot">' + esc(context) + "</p>" : "") +
+      "</aside>";
+  }
+
+  /* Aizpilda `slot` ar piezīmi. `lookup()` atgriež solījumu ar { note, context } vai null.
+     `stillValid()` pasargā no novēlotām atbildēm (piem., lietotājs jau izvēlējies citu teritoriju).
+     Kļūdas gadījumā bloks paliek tukšs — pārējā skata daļa turpina strādāt. */
+  function fillArchiveNote(slot, lookup, stillValid) {
+    if (!slot) return;
+    slot.innerHTML = "";
+    slot.setAttribute("aria-busy", "true");
+    lookup().then(function (found) {
+      if (!slot.isConnected || (stillValid && !stillValid())) return;
+      slot.setAttribute("aria-busy", "false");
+      slot.innerHTML = found && found.note ? archiveNoteHtml(found.note, found.context) : "";
+    }).catch(function (err) {
+      if (!slot.isConnected) return;
+      slot.setAttribute("aria-busy", "false");
+      slot.innerHTML = "";
+      console.warn("[piezīmes] Kontekstu neizdevās ielādēt:", err && err.message);
+    });
+  }
+
   /* =========================================================
      MARŠRUTĒTĀJS
      ========================================================= */
@@ -246,6 +295,7 @@
       if (e.target.value) selectTerritory(Number(e.target.value), false);
     });
     loadMap();
+    loadOverview(); // neatkarīgs no kartes un API
   }
 
   // GeoJSON tiek ielādēts vienreiz (lokāls fails, nevis API).
@@ -558,6 +608,36 @@
       p.tabIndex = p.getAttribute("data-metric") === metric ? 0 : -1;
     });
     if (mapState.rows.length) renderMap();
+    updateMetricNote();
+  }
+
+  /* ---------- Arhīva piezīmes kartei ---------- */
+  // Prioritāte: teritorijai piesaistīta piezīme (jaunākā), citādi kategorija «Ģeogrāfija».
+  function territoryNote(t) {
+    return getNotes("").then(function (all) {
+      var linked = all.filter(function (n) { return Number(n.territory_id) === Number(t.id); });
+      if (linked.length) return { note: linked[0], context: "Piesaistīta teritorijai: " + t.name_lv };
+      return getNotes("Ģeogrāfija").then(function (geo) {
+        var n = pickNote(geo, t.id);
+        return n ? { note: n, context: "Kategorija «Ģeogrāfija» · teritorijai piesaistītu piezīmju nav" } : null;
+      });
+    });
+  }
+
+  // «Sevišķi smagi» rādītājam — piezīme no kategorijas «Noziedzīgu nodarījumu smagums».
+  var SEVERE_METRIC = "very_severe_count", SEVERE_NOTE_CATEGORY = "Noziedzīgu nodarījumu smagums";
+  var metricNoteTurn = 0;
+  function updateMetricNote() {
+    var slot = $("#map-metric-note");
+    if (!slot) return;
+    if (mapState.metric !== SEVERE_METRIC) { slot.innerHTML = ""; return; }
+    var turn = metricNoteTurn++;
+    fillArchiveNote(slot, function () {
+      return getNotes(SEVERE_NOTE_CATEGORY).then(function (list) {
+        var n = pickNote(list, turn);
+        return n ? { note: n, context: "Rādītājs «Sevišķi smagi noziegumi»" } : null;
+      });
+    }, function () { return mapState.metric === SEVERE_METRIC; });
   }
 
   function markSelectedTile() {
@@ -643,8 +723,12 @@
       '<p class="inspector-note__head">IZMEKLĒTĀJA PIEZĪME</p>' +
       '<p class="inspector-note__body" id="dossier-note">' + esc(autoNote(t)) + "</p>" +
       '<p class="inspector-note__foot">NAKTS MAIŅA / DEŽŪRIZMEKLĒTĀJS</p>' +
-      "</aside></article>";
+      "</aside>" +
+      '<div class="archive-slot" id="dossier-archive" aria-live="polite"></div>' +
+      "</article>";
     $("#dossier").innerHTML = html;
+    fillArchiveNote($("#dossier-archive"), function () { return territoryNote(t); },
+      function () { return mapState.selectedId === t.id; });
 
     function stat(label, value, sub, accent) {
       return '<div class="stat"><p class="stat__label">' + esc(label) + '</p><p class="stat__value' + (accent ? " stat__value--accent" : "") + '">' + value + "</p>" +
@@ -666,6 +750,400 @@
     if (diff <= -15) return "Rādītājs ir par " + fmt(Math.abs(diff), 0) + " % zem valsts vidējā. Mierīgāks iecirknis — taču statistika nav alibi." + heavyTxt;
     return "Rādītājs ir tuvu valsts vidējam (" + fmt(avg, 2) + " uz 1000). Nekā izcila — tieši tāpēc vērts paskatīties rūpīgāk." + heavyTxt;
   }
+
+  /* =========================================================
+     1B. KOPSAVILKUMS UN DEMOGRĀFIJA (statisks JSON)
+     Dati: assets/overview-2025.json (tools/build_overview.py no MEGADATA.xlsx).
+     Ielādē ar parastu fetch — neietekmē API statusa joslu un karti.
+     ========================================================= */
+  var OVERVIEW_URL = "assets/overview-2025.json";
+  // Validētas krāsas uz papīra virsmas #F1E7D2 (dataviz validate_palette: viss PASS)
+  var OV = {
+    accent: "#A83B35",                                     // viena sērija (līnija, joslas)
+    men: "#2F6DB5", women: "#A83B35",                      // 2 kategorijas
+    sev: ["#5E1D19", "#8E2F2A", "#B6594A", "#CF8C74"],      // ordināla skala (smagākais tumšākais)
+    other: "#8A8478",                                      // "pēc piederības grupai" — nav smaguma pakāpe
+    grid: "rgba(41,39,33,.12)", axis: "rgba(41,39,33,.38)", surface: "#F1E7D2"
+  };
+  var overviewLoaded = false;
+
+  function loadOverview() {
+    var body = $("#overview-body");
+    if (!body) return;
+    body.setAttribute("aria-busy", "true");
+    body.innerHTML = '<p class="status status--dark">Ielādē kopsavilkumu…</p>';
+    fetch(OVERVIEW_URL, { headers: { Accept: "application/json" } })
+      .then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        renderOverview(data);
+        overviewLoaded = true;
+      })
+      .catch(function (err) {
+        console.warn("[kopsavilkums] Neizdevās ielādēt " + OVERVIEW_URL + ":", err);
+        var hint = location.protocol === "file:"
+          ? " Lapa atvērta no diska (file://) — palaid to caur HTTP serveri (piem., <code>python -m http.server 5500</code> mapē <code>frontend/</code>)."
+          : "";
+        body.setAttribute("aria-busy", "false");
+        body.innerHTML = '<div class="overview__error"><p class="status status--dark status--error">Kopsavilkuma datus neizdevās ielādēt.' + hint +
+          ' Karte un pārējās sadaļas darbojas.</p><button type="button" class="btn btn--ghost" id="overview-retry">Mēģināt vēlreiz</button></div>';
+        $("#overview-retry").addEventListener("click", loadOverview);
+      });
+  }
+
+  /* ---------- Formatēšana ---------- */
+  function pctTxt(v, d) { return fmt(v, d == null ? 1 : d) + " %"; }
+  function deltaTxt(v) {
+    if (v == null || isNaN(v)) return "—";
+    var sign = v > 0 ? "▲\u00a0+" : v < 0 ? "▼\u00a0−" : "■\u00a0";
+    return sign + fmt(Math.abs(v), 1) + "\u00a0%";
+  }
+  function compactTick(v) { return v >= 1000 ? fmt(v / 1000, 0) + "k" : fmt(v, 0); }
+  function niceScale(max, count) {
+    var raw = max / (count || 4), mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    var step = [1, 2, 2.5, 5, 10].map(function (m) { return m * mag; }).filter(function (s) { return s >= raw; })[0];
+    var top = Math.ceil(max / step) * step, ticks = [];
+    for (var t = 0; t <= top + 1e-9; t += step) ticks.push(t);
+    return { max: top, ticks: ticks };
+  }
+  function lum(hex) {
+    var c = hex.replace("#", ""), rgb = [0, 2, 4].map(function (i) {
+      var v = parseInt(c.substr(i, 2), 16) / 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+  }
+
+  /* ---------- Paskaidre (viena katrā diagrammā) ---------- */
+  function ovTip(wrap) {
+    var tip = document.createElement("div");
+    tip.className = "ov-tip";
+    tip.setAttribute("aria-hidden", "true");
+    tip.hidden = true;
+    wrap.appendChild(tip);
+    return {
+      show: function (html, x, y) {
+        tip.innerHTML = html;
+        tip.hidden = false;
+        var w = tip.offsetWidth, h = tip.offsetHeight, W = wrap.clientWidth;
+        var left = x + 12, top = y - h - 10;
+        if (left + w > W) left = Math.max(0, x - w - 12);
+        if (top < 0) top = y + 14;
+        tip.style.transform = "translate(" + Math.round(left) + "px," + Math.round(top) + "px)";
+      },
+      hide: function () { tip.hidden = true; }
+    };
+  }
+
+  /* ---------- Līniju diagramma (1–2 sērijas, krustpunkts + paskaidre) ---------- */
+  function lineChart(wrap, cfg) {
+    var W = 360, H = cfg.height || 190;
+    var pad = { l: 38, r: cfg.endLabel ? 52 : 14, t: 16, b: 24 };
+    var n = cfg.x.length, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+    var all = [];
+    cfg.series.forEach(function (s) { s.values.forEach(function (v) { if (v != null) all.push(v); }); });
+    var sc = niceScale(Math.max.apply(null, all), 4);
+    function X(i) { return pad.l + (n === 1 ? 0 : (i * pw) / (n - 1)); }
+    function Y(v) { return pad.t + (1 - v / sc.max) * ph; }
+
+    var svg = '<svg viewBox="0 0 ' + W + " " + H + '" class="ov-svg" role="img" aria-label="' + esc(cfg.label) + '">';
+    sc.ticks.forEach(function (t) {
+      svg += '<line x1="' + pad.l + '" x2="' + (W - pad.r) + '" y1="' + Y(t).toFixed(1) + '" y2="' + Y(t).toFixed(1) + '" stroke="' + (t === 0 ? OV.axis : OV.grid) + '" stroke-width="1"/>' +
+        '<text class="ov-axis" x="' + (pad.l - 6) + '" y="' + (Y(t) + 3.5).toFixed(1) + '" text-anchor="end">' + compactTick(t) + "</text>";
+    });
+    cfg.x.forEach(function (yr, i) {
+      if (cfg.xTicks.indexOf(yr) < 0) return;
+      svg += '<text class="ov-axis" x="' + X(i).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + yr + "</text>";
+    });
+    cfg.series.forEach(function (s) {
+      var d = "", pen = false, area = "", first = null, lastI = null;
+      s.values.forEach(function (v, i) {
+        if (v == null) { pen = false; return; }
+        d += (pen ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1);
+        pen = true;
+        if (first == null) first = i;
+        lastI = i;
+      });
+      if (cfg.area && first != null) {
+        area = d + "L" + X(lastI).toFixed(1) + " " + Y(0).toFixed(1) + "L" + X(first).toFixed(1) + " " + Y(0).toFixed(1) + "Z";
+        svg += '<path d="' + area + '" fill="' + s.color + '" fill-opacity=".1"/>';
+      }
+      svg += '<path d="' + d + '" fill="none" stroke="' + s.color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+    });
+    (cfg.marks || []).forEach(function (m) {
+      var s = cfg.series[m.series || 0], v = s.values[m.i];
+      svg += '<circle cx="' + X(m.i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="4" fill="' + s.color + '" stroke="' + OV.surface + '" stroke-width="2"/>' +
+        '<text class="ov-mark" x="' + (X(m.i) + (m.dx || 0)).toFixed(1) + '" y="' + (Y(v) + (m.dy || -9)).toFixed(1) + '" text-anchor="' + (m.anchor || "middle") + '">' + esc(m.text) + "</text>";
+    });
+    svg += '<line class="ov-cross" x1="0" x2="0" y1="' + pad.t + '" y2="' + (H - pad.b) + '" stroke="' + OV.axis + '" stroke-width="1" visibility="hidden"/>';
+    cfg.series.forEach(function (s, k) {
+      svg += '<circle class="ov-cross-dot" data-k="' + k + '" r="4" fill="' + s.color + '" stroke="' + OV.surface + '" stroke-width="2" visibility="hidden"/>';
+    });
+    svg += '<rect class="ov-hit" x="' + pad.l + '" y="' + pad.t + '" width="' + pw + '" height="' + ph + '" fill="transparent" tabindex="0" role="slider"' +
+      ' aria-label="' + esc(cfg.label + " — izmanto bultiņas, lai pārvietotos pa gadiem") + '" aria-valuemin="' + cfg.x[0] + '" aria-valuemax="' + cfg.x[n - 1] + '" aria-valuenow="' + cfg.x[n - 1] + '"/>';
+    svg += "</svg>";
+    wrap.innerHTML = svg;
+
+    var svgEl = $("svg", wrap), hit = $(".ov-hit", wrap), cross = $(".ov-cross", wrap), dots = $$(".ov-cross-dot", wrap);
+    var tip = ovTip(wrap), cur = n - 1;
+    function show(i) {
+      cur = i;
+      var x = X(i);
+      cross.setAttribute("x1", x); cross.setAttribute("x2", x); cross.setAttribute("visibility", "visible");
+      var rows = "", topY = H;
+      cfg.series.forEach(function (s, k) {
+        var v = s.values[i];
+        dots[k].setAttribute("visibility", v == null ? "hidden" : "visible");
+        if (v != null) { dots[k].setAttribute("cx", x); dots[k].setAttribute("cy", Y(v)); topY = Math.min(topY, Y(v)); }
+        rows += '<span class="ov-tip__row"><span class="ov-key" style="background:' + s.color + '"></span><strong>' + (v == null ? "—" : fmt(v)) + "</strong> " + esc(s.name) + "</span>";
+      });
+      if (cfg.extra) rows += cfg.extra(i);
+      hit.setAttribute("aria-valuenow", cfg.x[i]);
+      hit.setAttribute("aria-valuetext", cfg.x[i] + ": " + cfg.series.map(function (s) { return s.name + " " + (s.values[i] == null ? "nav datu" : fmt(s.values[i])); }).join(", "));
+      var k = wrap.clientWidth / W;
+      tip.show('<span class="ov-tip__head">' + cfg.x[i] + "</span>" + rows, x * k, topY * k);
+    }
+    function hide() {
+      cross.setAttribute("visibility", "hidden");
+      dots.forEach(function (d) { d.setAttribute("visibility", "hidden"); });
+      tip.hide();
+    }
+    hit.addEventListener("pointermove", function (e) {
+      var r = svgEl.getBoundingClientRect(), sx = (e.clientX - r.left) * (W / r.width);
+      show(Math.max(0, Math.min(n - 1, Math.round(((sx - pad.l) / pw) * (n - 1)))));
+    });
+    hit.addEventListener("pointerleave", hide);
+    hit.addEventListener("focus", function () { show(cur); });
+    hit.addEventListener("blur", hide);
+    hit.addEventListener("keydown", function (e) {
+      var step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+      if (e.key === "Home") step = -n; else if (e.key === "End") step = n;
+      if (e.key === "Escape") { hide(); return; }
+      if (!step) return;
+      e.preventDefault();
+      show(Math.max(0, Math.min(n - 1, cur + step)));
+    });
+  }
+
+  /* ---------- Horizontālas joslas (viena sērija, dabiskā secībā) ---------- */
+  function barChart(wrap, cfg) {
+    var W = 360, rowH = 34, barH = 18, padL = 112, padR = 56, H = cfg.rows.length * rowH + 4;
+    var max = Math.max.apply(null, cfg.rows.map(function (r) { return r.value; }));
+    var pw = W - padL - padR;
+    var svg = '<svg viewBox="0 0 ' + W + " " + H + '" class="ov-svg" role="list" aria-label="' + esc(cfg.label) + '">' +
+      '<line x1="' + padL + '" x2="' + padL + '" y1="0" y2="' + H + '" stroke="' + OV.axis + '" stroke-width="1"/>';
+    cfg.rows.forEach(function (r, i) {
+      var y = i * rowH + (rowH - barH) / 2 + 2, w = Math.max(2, (r.value / max) * pw), rad = Math.min(4, w);
+      // 4px noapaļots datu gals, taisns pie bāzes līnijas
+      var d = "M" + padL + " " + y + "H" + (padL + w - rad).toFixed(1) + "Q" + (padL + w).toFixed(1) + " " + y + " " + (padL + w).toFixed(1) + " " + (y + rad) +
+        "V" + (y + barH - rad) + "Q" + (padL + w).toFixed(1) + " " + (y + barH) + " " + (padL + w - rad).toFixed(1) + " " + (y + barH) + "H" + padL + "Z";
+      svg += '<g class="ov-bar" tabindex="0" role="listitem" data-i="' + i + '" aria-label="' + esc(r.label + ": " + r.valueText + ". " + r.aria) + '">' +
+        '<rect x="0" y="' + (i * rowH) + '" width="' + W + '" height="' + rowH + '" fill="transparent"/>' +
+        '<text class="ov-rowlabel" x="' + (padL - 8) + '" y="' + (y + barH / 2 + 4) + '" text-anchor="end">' + esc(r.label) + "</text>" +
+        '<path d="' + d + '" fill="' + OV.accent + '"/>' +
+        '<text class="ov-value" x="' + (padL + w + 6).toFixed(1) + '" y="' + (y + barH / 2 + 4) + '">' + esc(r.valueText) + "</text></g>";
+    });
+    svg += "</svg>";
+    wrap.innerHTML = svg;
+    var tip = ovTip(wrap), svgEl = $("svg", wrap);
+    $$(".ov-bar", wrap).forEach(function (g) {
+      var r = cfg.rows[Number(g.getAttribute("data-i"))];
+      function at() {
+        var k = wrap.clientWidth / W, box = g.getBoundingClientRect(), host = svgEl.getBoundingClientRect();
+        tip.show(r.tip, Math.min(wrap.clientWidth - 10, padL * k + (r.value / max) * pw * k), box.top - host.top + 4);
+        g.classList.add("is-active");
+      }
+      function off() { tip.hide(); g.classList.remove("is-active"); }
+      g.addEventListener("pointerenter", at);
+      g.addEventListener("pointerleave", off);
+      g.addEventListener("focus", at);
+      g.addEventListener("blur", off);
+    });
+  }
+
+  /* ---------- Augstā segmentētā josla (viens veselums, ≤ 6 daļas) ---------- */
+  function segBar(wrap, parts, label) {
+    var total = parts.reduce(function (s, p) { return s + p.value; }, 0);
+    var html = '<div class="segbar" role="list" aria-label="' + esc(label) + '">';
+    parts.forEach(function (p, i) {
+      var share = (p.value / total) * 100;
+      if (!p.value) return;
+      html += '<div class="segbar__part" role="listitem" tabindex="0" data-i="' + i + '" style="flex:' + p.value + " 1 0;background:" + p.color + ";color:" + (lum(p.color) < 0.3 ? "#FFFFFF" : "#1F1D18") + '"' +
+        ' aria-label="' + esc(p.name + ": " + fmt(p.value) + " NN, " + pctTxt(share)) + '"><span class="segbar__label">' + pctTxt(share, share < 10 ? 1 : 0) + "</span></div>";
+    });
+    html += "</div>";
+    html += '<ul class="ov-legend">' + parts.map(function (p) {
+      return '<li><span class="ov-swatch" style="background:' + p.color + '"></span>' + esc(p.name) + "</li>";
+    }).join("") + "</ul>";
+    wrap.innerHTML = html;
+    var tip = ovTip(wrap);
+    $$(".segbar__part", wrap).forEach(function (el) {
+      var p = parts[Number(el.getAttribute("data-i"))];
+      function at() {
+        var host = wrap.getBoundingClientRect(), b = el.getBoundingClientRect();
+        tip.show('<span class="ov-tip__row"><span class="ov-key" style="background:' + p.color + '"></span><strong>' + fmt(p.value) + "</strong> " + esc(p.name) + "</span>" +
+          '<span class="ov-tip__sub">' + pctTxt((p.value / total) * 100) + " no visiem NN</span>", b.left - host.left + b.width / 2, b.top - host.top);
+      }
+      el.addEventListener("pointerenter", at);
+      el.addEventListener("pointerleave", tip.hide);
+      el.addEventListener("focus", at);
+      el.addEventListener("blur", tip.hide);
+    });
+    fitSegLabels(wrap);
+  }
+  // Uzraksts daļā tikai tad, ja tas ietilpst ar atstarpi; citādi vērtība paliek paskaidrē un tabulā.
+  function fitSegLabels(root) {
+    $$(".segbar__part", root).forEach(function (el) {
+      var lab = $(".segbar__label", el);
+      lab.style.visibility = "hidden";
+      lab.style.visibility = lab.offsetWidth + 12 <= el.clientWidth ? "visible" : "hidden";
+    });
+  }
+
+  function ovTable(caption, head, rows, summary) {
+    return '<details class="ov-details"><summary>' + esc(summary || "Tabulas skats") + "</summary>" + '<table class="ov-table"><caption class="sr-only">' + esc(caption) + "</caption><thead><tr>" +
+      head.map(function (h, i) { return "<th scope=\"col\"" + (i ? ' class="num"' : "") + ">" + esc(h) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      rows.map(function (r) {
+        return "<tr>" + r.map(function (c, i) { return i ? '<td class="num">' + esc(c) + "</td>" : '<th scope="row">' + esc(c) + "</th>"; }).join("") + "</tr>";
+      }).join("") + "</tbody></table></details>";
+  }
+
+  function ovStat(label, value, sub, accent) {
+    return '<div class="stat"><p class="stat__label">' + esc(label) + '</p><p class="stat__value' + (accent ? " stat__value--accent" : "") + '">' + esc(value) + "</p>" +
+      (sub ? '<p class="stat__sub">' + esc(sub) + "</p>" : "") + "</div>";
+  }
+
+  function renderOverview(d) {
+    var body = $("#overview-body");
+    var N = d.national, T = d.trend, V = d.victims;
+    if (!N || !T || !V || !T.years || !V.years) throw new Error("Nepilnīgs JSON");
+
+    /* --- 1. Kopsavilkums --- */
+    var sev = N.severity;
+    var sevParts = [
+      { name: "Sevišķi smagi noziegumi", value: sev.very_severe, color: OV.sev[0] },
+      { name: "Smagi noziegumi", value: sev.severe, color: OV.sev[1] },
+      { name: "Mazāk smagi noziegumi", value: sev.less_severe, color: OV.sev[2] },
+      { name: "Kriminālpārkāpumi", value: sev.criminal_violations, color: OV.sev[3] },
+      { name: "Pēc piederības grupai", value: sev.by_group, color: OV.other }
+    ];
+    var c1 = '<article class="dossier ov-card" aria-labelledby="ov-h1">' +
+      '<div class="dossier__meta"><span class="case-no">PIELIKUMS A</span><span>LATVIJA · 2025</span></div>' +
+      '<h3 class="ov-card__title" id="ov-h1">Kopsavilkums</h3>' +
+      '<div class="stat-grid">' +
+      ovStat("Reģistrēti NN", fmt(N.crimes_total), deltaTxt(N.change_vs_2024_pct) + " pret 2024") +
+      ovStat("Uz 1 000 iedzīvotājiem", fmt(N.per_1000, 2), "bez " + fmt(N.crimes_unknown_location) + " NN ar nezināmu vietu", true) +
+      ovStat("Smagi + sevišķi smagi", pctTxt(N.heavy_share_pct), fmt(sev.very_severe + sev.severe) + " NN") +
+      ovStat("Iedzīvotāji", fmt(N.population), "CSP, 2025") +
+      "</div>" +
+      '<h4 class="ov-sub">Valstspilsētu daļa</h4>' +
+      '<ul class="meter-list">' +
+      [["Noziedzīgie nodarījumi", N.cities.crimes_share_pct], ["Iedzīvotāji", N.cities.population_share_pct]].map(function (m) {
+        return '<li class="meter-row"><span class="meter-row__name">' + esc(m[0]) + '</span><span class="meter" role="img" aria-label="' + esc(m[0] + ": valstspilsētās " + pctTxt(m[1])) + '"><span class="meter__fill" style="width:' + m[1] + '%"></span></span><span class="meter-row__val">' + pctTxt(m[1]) + "</span></li>";
+      }).join("") + "</ul>" +
+      '<p class="ov-note">' + N.cities.count + " valstspilsētās dzīvo " + pctTxt(N.cities.population_share_pct) + " iedzīvotāju, bet reģistrēti " + pctTxt(N.cities.crimes_share_pct) +
+      " NN: " + fmt(N.cities.per_1000, 2) + " pret " + fmt(N.novadi.per_1000, 2) + " uz 1 000 novados.</p>" +
+      '<h4 class="ov-sub">Smaguma struktūra</h4><div class="ov-chart" id="ov-sev"></div>' +
+      ovTable("Kopsavilkums 2025", ["Rādītājs", "Vērtība"], [
+        ["Reģistrēti NN", fmt(N.crimes_total)], ["Iedzīvotāji", fmt(N.population)], ["NN uz 1 000 iedz.", fmt(N.per_1000, 2)],
+        ["Valstspilsētas: NN", fmt(N.cities.crimes) + " (" + pctTxt(N.cities.crimes_share_pct) + ")"],
+        ["Valstspilsētas: iedzīvotāji", fmt(N.cities.population) + " (" + pctTxt(N.cities.population_share_pct) + ")"],
+        ["Novadi: NN", fmt(N.novadi.crimes) + " (" + pctTxt(N.novadi.crimes_share_pct) + ")"],
+        ["Novadi: iedzīvotāji", fmt(N.novadi.population) + " (" + pctTxt(N.novadi.population_share_pct) + ")"],
+        ["NN ar nezināmu vietu", fmt(N.crimes_unknown_location)]
+      ].concat(sevParts.map(function (p) { return [p.name, fmt(p.value) + " (" + pctTxt((p.value / N.crimes_total) * 100) + ")"]; })), "Tabulas skats: kopsavilkums") +
+      "</article>";
+
+    /* --- 2. Dinamika --- */
+    var n = T.years.length, ys = T.years, peakI = ys.indexOf(T.peak.year);
+    var chips = ["2024", "2020", "2015", "2010"].map(function (y) {
+      return '<li class="ov-chip"><span class="ov-chip__k">pret ' + y + '</span><span class="ov-chip__v">' + deltaTxt(T.change_pct[y]) + "</span></li>";
+    }).join("");
+    var mainCats = T.categories.filter(function (c) { return !c.subcategory && c.y2025 != null; })
+      .sort(function (a, b) { return b.y2025 - a.y2025; });
+    var c2 = '<article class="dossier ov-card" aria-labelledby="ov-h2">' +
+      '<div class="dossier__meta"><span class="case-no">PIELIKUMS B</span><span>' + ys[0] + "–" + ys[n - 1] + "</span></div>" +
+      '<h3 class="ov-card__title" id="ov-h2">Dinamika pa gadiem</h3>' +
+      '<p class="ov-lead">Reģistrētie NN kopā. Maksimums ' + T.peak.year + ". gadā (" + fmt(T.peak.value) + "), 2025. gadā " + fmt(T.total[n - 1]) + ".</p>" +
+      '<div class="ov-chart" id="ov-trend"></div>' +
+      '<ul class="ov-chips" aria-label="2025. gads salīdzinājumā">' + chips + "</ul>" +
+      '<h4 class="ov-sub">Izmaiņa 2025 pret 2024 pa kategorijām</h4>' +
+      '<table class="ov-table ov-table--compact"><thead><tr><th scope="col">Kategorija</th><th scope="col" class="num">2025</th><th scope="col" class="num">Izmaiņa</th></tr></thead><tbody>' +
+      mainCats.map(function (c) {
+        return '<tr><th scope="row">' + esc(c.name) + '</th><td class="num">' + fmt(c.y2025) + '</td><td class="num">' + deltaTxt(c.change_vs_2024_pct) + "</td></tr>";
+      }).join("") + "</tbody></table>" +
+      ovTable("Reģistrētie NN pa gadiem", ["Gads", "NN kopā", "Pret iepr. gadu"], ys.map(function (y, i) {
+        var prev = T.total[i - 1], v = T.total[i];
+        return [String(y), fmt(v), i && prev ? deltaTxt(((v - prev) / prev) * 100) : "—"];
+      }).reverse(), "Tabulas skats: visi gadi") +
+      "</article>";
+
+    /* --- 3. Cietušo demogrāfija --- */
+    var vn = V.years.length, bands = V.age_bands;
+    var minors = bands.filter(function (b) { return b.key !== "18+"; });
+    var girls = minors.reduce(function (s, b) { return s + b.women; }, 0), boys = minors.reduce(function (s, b) { return s + b.men; }, 0);
+    var c3 = '<article class="dossier ov-card" aria-labelledby="ov-h3">' +
+      '<div class="dossier__meta"><span class="case-no">PIELIKUMS C</span><span>CIETUŠIE · ' + V.years[vn - 1] + "</span></div>" +
+      '<h3 class="ov-card__title" id="ov-h3">Cietušo demogrāfija</h3>' +
+      '<div class="stat-grid">' +
+      ovStat("Cietušie", fmt(V.total_2025), deltaTxt(V.change_vs_2024_pct) + " pret 2024 · " + deltaTxt(V.change_vs_2016_pct) + " pret 2016") +
+      ovStat("Sievietes / vīrieši", pctTxt(V.gender_share_2025_pct.women, 0) + " / " + pctTxt(V.gender_share_2025_pct.men, 0), fmt(V.women[vn - 1]) + " / " + fmt(V.men[vn - 1]) + " personas") +
+      "</div>" +
+      '<h4 class="ov-sub">Cietušie uz 100 000 iedz. pēc vecuma</h4><div class="ov-chart" id="ov-age"></div>' +
+      '<p class="ov-note">Nepilngadīgo vidū biežāk cietušas meitenes: ' + fmt(girls) + " pret " + fmt(boys) + " zēniem.</p>" +
+      '<h4 class="ov-sub">Cietušie pēc dzimuma, ' + V.years[0] + "–" + V.years[vn - 1] + "</h4>" +
+      '<ul class="ov-legend ov-legend--lines"><li><span class="ov-linekey" style="background:' + OV.men + '"></span>Vīrieši</li><li><span class="ov-linekey" style="background:' + OV.women + '"></span>Sievietes</li></ul>' +
+      '<div class="ov-chart" id="ov-gender"></div>' +
+      ovTable("Cietušie pēc vecuma un dzimuma 2025", ["Vecuma grupa", "Cietušie", "Uz 100 000", "Vīrieši", "Sievietes"], bands.map(function (b) {
+        return [b.label, fmt(b.victims), fmt(b.per_100k, 1), fmt(b.men), fmt(b.women)];
+      }), "Tabulas skats: vecums un dzimums") +
+      ovTable("Cietušie pēc dzimuma pa gadiem", ["Gads", "Kopā", "Vīrieši", "Sievietes"], V.years.map(function (y, i) {
+        return [String(y), fmt(V.total[i]), fmt(V.men[i]), fmt(V.women[i])];
+      }).reverse(), "Tabulas skats: pa gadiem") +
+      "</article>";
+
+    body.innerHTML = c1 + c2 + c3;
+    body.setAttribute("aria-busy", "false");
+    $("#overview-source").textContent = "Avots: " + d.meta.source_file + " (" + d.meta.sheets.join(", ") + "); " + d.meta.sources + ". " + (d.meta.notes || []).join(" ");
+
+    segBar($("#ov-sev"), sevParts, "Noziedzīgo nodarījumu smaguma struktūra 2025");
+    lineChart($("#ov-trend"), {
+      label: "Reģistrētie noziedzīgie nodarījumi " + ys[0] + "–" + ys[n - 1],
+      x: ys, xTicks: ys.filter(function (y, i) { return y % 5 === 0 || i === n - 1; }),
+      series: [{ name: "NN kopā", color: OV.accent, values: T.total }],
+      area: true, endLabel: true,
+      marks: [
+        { i: peakI, text: fmt(T.peak.value) },
+        { i: n - 1, text: fmt(T.total[n - 1]), anchor: "start", dx: 7, dy: 4 }
+      ],
+      extra: function (i) {
+        var prev = T.total[i - 1], v = T.total[i];
+        return i && prev ? '<span class="ov-tip__sub">' + deltaTxt(((v - prev) / prev) * 100) + " pret " + ys[i - 1] + "</span>" : "";
+      }
+    });
+    barChart($("#ov-age"), {
+      label: "Cietušie uz 100 000 iedzīvotāju pēc vecuma grupas, 2025",
+      rows: bands.map(function (b) {
+        return {
+          label: b.label, value: b.per_100k, valueText: fmt(b.per_100k, 1),
+          aria: fmt(b.victims) + " cietušie no aptuveni " + fmt(b.population_est) + " iedzīvotājiem; vīrieši " + fmt(b.men) + ", sievietes " + fmt(b.women),
+          tip: '<span class="ov-tip__head">' + esc(b.label) + '</span><span class="ov-tip__row"><strong>' + fmt(b.per_100k, 1) + "</strong> uz 100 000</span>" +
+            '<span class="ov-tip__sub">' + fmt(b.victims) + " cietušie · ~" + fmt(b.population_est) + " iedz.</span>" +
+            '<span class="ov-tip__sub">vīrieši ' + fmt(b.men) + " · sievietes " + fmt(b.women) + "</span>"
+        };
+      })
+    });
+    lineChart($("#ov-gender"), {
+      label: "Cietušie pēc dzimuma " + V.years[0] + "–" + V.years[vn - 1],
+      x: V.years, xTicks: V.years.filter(function (y, i) { return i % 3 === 0; }), height: 170,
+      series: [{ name: "Vīrieši", color: OV.men, values: V.men }, { name: "Sievietes", color: OV.women, values: V.women }]
+    });
+  }
+
+  var refitSeg = debounce(function () { if (overviewLoaded) fitSegLabels($("#overview-body")); }, 150);
+  window.addEventListener("resize", refitSeg);
 
   /* Radio grupu bultiņu navigācija (filtru pogām) */
   function radioKeys(group) {
@@ -738,12 +1216,43 @@
       "</div>" +
       '<div class="quiz-verdict" id="quiz-verdict" aria-live="assertive"></div>' +
       '<div class="quiz-explain" id="quiz-explain" hidden></div>' +
+      '<div class="archive-slot" id="quiz-note" aria-live="polite"></div>' +
       "</article>" +
       '<p class="quiz-progress">Pareizi: ' + quiz.score + " no " + quiz.idx + "</p>";
     $$(".quiz-btn").forEach(function (b) {
       b.addEventListener("click", function () { answer(b.getAttribute("data-answer") === "true", b); });
     });
     if (focus) $(".quiz-btn").focus();
+    fillArchiveNote($("#quiz-note"), function () { return quizNote(q); },
+      function () { return quiz.items[quiz.idx] === q; });
+  }
+
+  /* ---------- Arhīva piezīme viktorīnai ----------
+     Tēma = jautājuma kategorija (vai aktīvais filtrs). Ja tāda kategorija ir arī piezīmēm
+     (Likums, Vēsture, Cietušie), to izmanto tieši; citādi — skaidri definēta atbilstība;
+     ja nekas neatbilst vai kategorija ir tukša — «Viktorīna». */
+  var QUIZ_NOTE_ALIASES = {
+    "Šokējoši fakti": "Skaitļi un metodika",   // statistikas apgalvojumi → piezīmes par skaitļu pārbaudi
+    "Kuriozi un ziņas": "Nakts maiņa"          // ziņu kuriozi → nakts maiņas atmosfēra
+  };
+  var QUIZ_NOTE_FALLBACK = "Viktorīna";
+  function quizNoteCategory(topic) {
+    if (topic && NOTE_CATEGORIES.indexOf(topic) >= 0) return topic;
+    return (topic && QUIZ_NOTE_ALIASES[topic]) || QUIZ_NOTE_FALLBACK;
+  }
+  function quizNote(q) {
+    var topic = q.category || quiz.category || "";
+    var cat = quizNoteCategory(topic);
+    function from(category, context) {
+      return getNotes(category).then(function (list) {
+        var n = pickNote(list, q.id);
+        return n ? { note: n, context: context } : null;
+      });
+    }
+    var ctx = topic ? "Tēma «" + topic + "»" + (cat !== topic ? " → piezīmes «" + cat + "»" : "") : "Vispārīga viktorīnas piezīme";
+    return from(cat, ctx).then(function (found) {
+      return found || (cat !== QUIZ_NOTE_FALLBACK ? from(QUIZ_NOTE_FALLBACK, "Vispārīga viktorīnas piezīme") : null);
+    });
   }
 
   function answer(choice, btn) {
@@ -1176,6 +1685,7 @@
         notes.items = [saved].concat(notes.items.filter(function (n) { return n.id !== saved.id; }));
       }
       if (saved.id != null) notes.newIds[saved.id] = true;
+      clearNotesCache(); // karte/viktorīna nākamreiz ielādēs svaigas piezīmes
       resetForm();
       showAlert("ok", "PĀRBAUDĪTS",
         "<p>Protokols Nr. " + esc(pad3(saved.id != null ? saved.id : "—")) + " " + (useUpdate ? "atjaunināts" : "saglabāts arhīvā") + ".</p>");

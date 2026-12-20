@@ -1,0 +1,371 @@
+{
+ "meta": {
+  "title": "Kopsavilkums un demogrāfija (2025)",
+  "source_file": "Kriminālā_statistika_2025_MEGADATA.xlsx",
+  "sheets": [
+   "Reģionālā statistika",
+   "Dinamika pa gadiem",
+   "Cietušo demogrāfija",
+   "Cietušo demogrāfija (vecuma %)"
+  ],
+  "sources": "Valsts policija / IeM IC (Kriminālā statistika 2025, NOR010, cietušo statistika); CSP RIG040, IRD041 (iedzīvotāji)",
+  "generated": "2026-12-19",
+  "notes": [
+   "NN uz 1 000 iedzīvotājiem rēķināts bez NN ar nezināmu vietu (tāpat kā kartē).",
+   "0–13 un 0–17 gadu iedzīvotāju skaits ir CSP 5 gadu grupu lineāra interpolācija."
+  ]
+ },
+ "national": {
+  "year": 2025,
+  "population": 1860564,
+  "crimes_total": 37373,
+  "crimes_located": 37300,
+  "crimes_unknown_location": 73,
+  "per_1000": 20.05,
+  "change_vs_2024_pct": 3.6,
+  "severity": {
+   "very_severe": 1915,
+   "severe": 7882,
+   "less_severe": 25128,
+   "criminal_violations": 625,
+   "by_group": 1823
+  },
+  "heavy_share_pct": 26.2,
+  "cities": {
+   "count": 7,
+   "crimes": 23565,
+   "population": 913943,
+   "crimes_share_pct": 63.1,
+   "population_share_pct": 49.1,
+   "per_1000": 25.78
+  },
+  "novadi": {
+   "count": 35,
+   "crimes": 13735,
+   "population": 946621,
+   "crimes_share_pct": 36.8,
+   "population_share_pct": 50.9,
+   "per_1000": 14.51
+  }
+ },
+ "trend": {
+  "years": [
+   1990,
+   1991,
+   1992,
+   1993,
+   1994,
+   1995,
+   1996,
+   1997,
+   1998,
+   1999,
+   2000,
+   2001,
+   2002,
+   2003,
+   2004,
+   2005,
+   2006,
+   2007,
+   2008,
+   2009,
+   2010,
+   2011,
+   2012,
+   2013,
+   2014,
+   2015,
+   2016,
+   2017,
+   2018,
+   2019,
+   2020,
+   2021,
+   2022,
+   2023,
+   2024,
+   2025
+  ],
+  "total": [
+   34686,
+   41929,
+   61871,
+   52835,
+   40983,
+   39141,
+   38205,
+   36865,
+   36674,
+   43969,
+   50199,
+   51082,
+   49329,
+   51773,
+   62173,
+   51435,
+   62328,
+   55620,
+   57475,
+   56748,
+   51108,
+   51582,
+   49905,
+   47561,
+   48477,
+   47406,
+   45639,
+   44250,
+   43260,
+   39906,
+   38767,
+   32820,
+   33707,
+   35609,
+   36080,
+   37373
+  ],
+  "peak": {
+   "year": 2006,
+   "value": 62328
+  },
+  "change_pct": {
+   "2024": 3.6,
+   "2020": -3.6,
+   "2015": -21.2,
+   "2010": -26.9
+  },
+  "categories": [
+   {
+    "name": "Tīšas slepkavības",
+    "kl": "KL 116.-118.p.",
+    "subcategory": false,
+    "y2024": 80,
+    "y2025": 53,
+    "change_vs_2024_pct": -33.8,
+    "change_vs_2015_pct": -39.1
+   },
+   {
+    "name": "Tīši miesas bojājumi",
+    "kl": "KL 125.-130.p.",
+    "subcategory": false,
+    "y2024": 968,
+    "y2025": 859,
+    "change_vs_2024_pct": -11.3,
+    "change_vs_2015_pct": -20.5
+   },
+   {
+    "name": "Tīši smagi miesas bojājumi",
+    "kl": "KL 125.p.",
+    "subcategory": true,
+    "y2024": 114,
+    "y2025": 94,
+    "change_vs_2024_pct": -17.5,
+    "change_vs_2015_pct": -47.2
+   },
+   {
+    "name": "Izvarošana",
+    "kl": "KL 159.p.",
+    "subcategory": false,
+    "y2024": 147,
+    "y2025": 99,
+    "change_vs_2024_pct": -32.7,
+    "change_vs_2015_pct": 65.0
+   },
+   {
+    "name": "Laupīšana",
+    "kl": "KL 176.p.",
+    "subcategory": false,
+    "y2024": 271,
+    "y2025": 231,
+    "change_vs_2024_pct": -14.8,
+    "change_vs_2015_pct": -70.3
+   },
+   {
+    "name": "Zādzība, ieskaitot krāpšanu un piesavināšanos nelielā apmērā",
+    "kl": "KL 175.p. un 180.p.",
+    "subcategory": false,
+    "y2024": 14796,
+    "y2025": 15819,
+    "change_vs_2024_pct": 6.9,
+    "change_vs_2015_pct": -27.4
+   },
+   {
+    "name": "Zādzība",
+    "kl": "KL 175.p.",
+    "subcategory": true,
+    "y2024": 3657,
+    "y2025": 3368,
+    "change_vs_2024_pct": -7.9,
+    "change_vs_2015_pct": -67.1
+   },
+   {
+    "name": "Zādzība, krāpšana, piesavināšanās nelielā apmērā",
+    "kl": "KL 180.p.",
+    "subcategory": true,
+    "y2024": 11147,
+    "y2025": 12461,
+    "change_vs_2024_pct": 11.8,
+    "change_vs_2015_pct": 7.8
+   },
+   {
+    "name": "Huligānisms",
+    "kl": "KL 231.p.",
+    "subcategory": false,
+    "y2024": 146,
+    "y2025": 124,
+    "change_vs_2024_pct": -15.1,
+    "change_vs_2015_pct": -44.9
+   },
+   {
+    "name": "CSN ar cietušajiem",
+    "kl": "KL 260.p.",
+    "subcategory": false,
+    "y2024": 445,
+    "y2025": 453,
+    "change_vs_2024_pct": 1.8,
+    "change_vs_2015_pct": -34.3
+   },
+   {
+    "name": "Ar narkotiskām, psihotropām un psihoaktīvām vielām saistīti noziedzīgi nodarījumi",
+    "kl": "KL 190.1.p., 248.1.p., 248.2.p., 249.-253.2.p., 256.p.",
+    "subcategory": false,
+    "y2024": 1426,
+    "y2025": 1575,
+    "change_vs_2024_pct": 10.4,
+    "change_vs_2015_pct": -55.4
+   },
+   {
+    "name": "Automašīnu zādzības",
+    "kl": null,
+    "subcategory": true,
+    "y2024": 341,
+    "y2025": 296,
+    "change_vs_2024_pct": -13.2,
+    "change_vs_2015_pct": -75.3
+   },
+   {
+    "name": "Zādzības no mājokļiem",
+    "kl": null,
+    "subcategory": true,
+    "y2024": 572,
+    "y2025": 416,
+    "change_vs_2024_pct": -27.3,
+    "change_vs_2015_pct": -80.3
+   }
+  ]
+ },
+ "victims": {
+  "years": [
+   2016,
+   2017,
+   2018,
+   2019,
+   2020,
+   2021,
+   2022,
+   2023,
+   2024,
+   2025
+  ],
+  "total": [
+   12672,
+   11585,
+   10681,
+   10127,
+   9644,
+   8178,
+   8514,
+   7965,
+   7989,
+   8169
+  ],
+  "nn_with_victims": [
+   11879,
+   11015,
+   10076,
+   9450,
+   9075,
+   7647,
+   8108,
+   7480,
+   7345,
+   7541
+  ],
+  "men": [
+   7358,
+   6715,
+   6042,
+   5681,
+   5588,
+   4398,
+   4752,
+   4260,
+   4181,
+   3989
+  ],
+  "women": [
+   5304,
+   4862,
+   4630,
+   4442,
+   4055,
+   3775,
+   3751,
+   3697,
+   3798,
+   4177
+  ],
+  "unknown": [
+   10,
+   8,
+   9,
+   4,
+   1,
+   5,
+   11,
+   8,
+   10,
+   3
+  ],
+  "total_2025": 8169,
+  "change_vs_2024_pct": 2.3,
+  "change_vs_2016_pct": -35.5,
+  "gender_share_2025_pct": {
+   "men": 48.8,
+   "women": 51.1
+  },
+  "age_bands": [
+   {
+    "key": "0-13",
+    "label": "0–13 g.",
+    "population_est": 261029,
+    "victims": 360,
+    "men": 141,
+    "women": 219,
+    "per_100k": 137.9,
+    "share_of_victims_pct": 4.4
+   },
+   {
+    "key": "14-17",
+    "label": "14–17 g.",
+    "population_est": 80720,
+    "victims": 302,
+    "men": 126,
+    "women": 176,
+    "per_100k": 374.1,
+    "share_of_victims_pct": 3.7
+   },
+   {
+    "key": "18+",
+    "label": "18 g. un vecāki",
+    "population_est": 1518816,
+    "victims": 7507,
+    "men": 3722,
+    "women": 3782,
+    "per_100k": 494.3,
+    "share_of_victims_pct": 91.9
+   }
+  ]
+ }
+}
